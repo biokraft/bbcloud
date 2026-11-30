@@ -19,8 +19,13 @@ jobs:
             os: macos-latest
           - target: x86_64-apple-darwin
             os: macos-latest
+          # Not ubuntu-latest: the C compiler of the ubuntu-26.04 image targets
+          # x86-64-v3, so the C code in the binary (ring, vendored dbus and
+          # OpenSSL) used AVX and died with SIGILL on CPUs without it. The
+          # `x86-64 baseline cpu` job in ci.yml builds on this same image and
+          # runs the result on such a CPU; change both together.
           - target: x86_64-unknown-linux-gnu
-            os: ubuntu-latest
+            os: ubuntu-24.04
           - target: aarch64-unknown-linux-gnu
             os: ubuntu-latest
     steps:
