@@ -81,3 +81,30 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Verify the crate packages and would publish
         run: cargo publish --dry-run --locked
+
+  baseline-cpu:
+    name: x86-64 baseline cpu
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the binary the way the release workflow does
+        run: cargo build --release --bin bb --target x86_64-unknown-linux-gnu
+      - name: Diagnose the C compiler flags (temporary)
+        run: |
+          gcc --version | head -1
+          gcc -Q --help=target | grep -E '^\s+-(march=|mavx |mavx2 )' || true
+          env | grep -E '^(CC|CXX|CFLAGS|CXXFLAGS|CPPFLAGS|RUSTFLAGS|CARGO_ENCODED_RUSTFLAGS|TARGET_[A-Z_]+)=' || true
+          for crate in ring libdbus-sys openssl-sys; do
+            for f in target/x86_64-unknown-linux-gnu/release/build/$crate-*/stderr target/x86_64-unknown-linux-gnu/release/build/$crate-*/output; do
+              [ -f "$f" ] || continue
+              echo "== $f"
+              grep -oE '"-(m[a-z0-9=.-]+|O[0-9s]|f[a-z-]+)"' "$f" | sort | uniq -c | sort -rn | head -15 || true
+              grep -m2 -E 'running: .*(cpu_intel|dbus-errors)' "$f" | cut -c1-1200 || true
+            done
+          done
+      - name: Install qemu-user
+        run: sudo apt-get update && sudo apt-get install -y qemu-user
+      - name: Run it on a CPU without AVX
+        run: .github/scripts/baseline-cpu-smoke.sh target/x86_64-unknown-linux-gnu/release/bb
