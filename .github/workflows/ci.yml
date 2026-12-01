@@ -81,3 +81,19 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Verify the crate packages and would publish
         run: cargo publish --dry-run --locked
+
+  baseline-cpu:
+    name: x86-64 baseline cpu
+    # The same runner image as the x86_64-unknown-linux-gnu build in release.yml:
+    # this job tests what that build would ship. Keep the two in step.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the binary the way the release workflow does
+        run: cargo build --release --bin bb --target x86_64-unknown-linux-gnu
+      - name: Install qemu-user
+        run: sudo apt-get update && sudo apt-get install -y qemu-user
+      - name: Run it on a CPU without AVX
+        run: .github/scripts/baseline-cpu-smoke.sh target/x86_64-unknown-linux-gnu/release/bb

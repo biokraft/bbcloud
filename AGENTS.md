@@ -52,13 +52,16 @@ One caveat, because it bites: CI additionally sets `RUSTFLAGS: -D warnings` for 
 workflow, so a warning clippy tolerates locally can still turn CI red. If CI fails on a warning
 you did not see locally, that is why.
 
-**The pull request.** CI runs five jobs, and all must pass before merge: `test (macos-latest)`
+**The pull request.** CI runs six jobs, and all must pass before merge: `test (macos-latest)`
 and `test (ubuntu-latest)` cover the two supported platforms; `msrv 1.88` guards the version
 floor the README promises, and needs `RUSTUP_TOOLCHAIN` set because otherwise `rust-toolchain.toml`'s
 1.97 pin would override the action's toolchain choice; `coverage` uploads to Codecov and now
 fails the build if the upload itself fails, because a silently skipped upload once left the
 badge reading "unknown" for weeks; `publish dry run` catches crates.io packaging problems before
-a real release depends on them.
+a real release depends on them; `x86-64 baseline cpu` builds the x86_64 Linux binary as the release
+workflow does and runs it under `qemu-x86_64 -cpu qemu64`, because a C compiler that defaults to a
+newer x86-64 level yields a binary that dies with SIGILL on CPUs without AVX. That job and the
+`x86_64-unknown-linux-gnu` build in `release.yml` share one runner image; change both together.
 
 **Commit messages are functional, not cosmetic.** release-plz parses them to build the changelog:
 `feat:` lands under "Added", `fix:` under "Fixed", `docs:`/`refactor:`/`perf:` under their own
